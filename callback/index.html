@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<!-- Nothing here is loaded from anywhere else, and nothing is sent anywhere. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ServiceLane sign-in</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2433; --muted:#5b6475; --accent:#1c6bba; --ok:#1e7f4f; --err:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171c; --card:#1f242c; --text:#e6e9ef; --muted:#9aa3b2; --accent:#6aa9ea; --ok:#5cc28f; --err:#f2877f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+         display:flex; min-height:100vh; align-items:center; justify-content:center; padding:16px; }
+  .card { background:var(--card); max-width:560px; width:100%; padding:28px; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.08); }
+  h1 { margin:0 0 8px; font-size:1.4rem; }
+  p { margin:0 0 16px; color:var(--muted); }
+  .ok { color:var(--ok); } .err { color:var(--err); }
+  textarea { width:100%; height:110px; font:13px/1.4 ui-monospace, Consolas, monospace; padding:10px; border-radius:8px;
+             border:1px solid rgba(127,127,127,.35); background:transparent; color:var(--text); resize:none; word-break:break-all; }
+  .button { display:inline-block; margin-top:12px; padding:10px 18px; border:0; border-radius:8px; background:var(--accent);
+            color:#fff; font-size:15px; cursor:pointer; text-decoration:none; }
+  .button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  #copied { margin-left:10px; color:var(--ok); }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1 id="title">ServiceLane</h1>
+  <p id="msg">This page receives the Volvo ID sign-in result for the ServiceLane app.</p>
+  <div id="open" hidden>
+    <a id="openApp" class="button">Open ServiceLane</a>
+    <p style="margin-top:16px">If the app doesn't open, copy the address below instead.</p>
+  </div>
+  <div id="result" hidden>
+    <textarea id="url" readonly aria-label="Sign-in address"></textarea>
+    <button id="copy" class="button secondary">Copy address</button><span id="copied" hidden>Copied</span>
+    <p style="margin-top:16px">In ServiceLane, paste it into <strong>Finish Volvo sign-in</strong>, then close this tab.
+       The address only works once, for a few minutes, and only in the app that started the sign-in.</p>
+  </div>
+</main>
+<script>
+  "use strict";
+  const href = location.href;
+  const q = new URLSearchParams(location.search);
+  const $ = (id) => document.getElementById(id);
+
+  // Take the one-time code out of the address bar and browser history straight away.
+  if (q.has("code") || q.has("error")) history.replaceState(null, "", location.pathname);
+
+  if (q.has("error")) {
+    $("title").textContent = "Sign-in failed";
+    $("title").className = "err";
+    const error = q.get("error");
+    const hints = {
+      access_denied: "The sign-in was cancelled. Start it again from ServiceLane.",
+      invalid_scope: "Volvo ID refused the requested permissions (it lists them all, not just the missing one). " +
+                     "Check the scopes ticked on the developer portal application match the app's VOLVO_SCOPES.",
+    };
+    // textContent only: never insert the query string as HTML.
+    $("msg").textContent = hints[error] || (error + (q.get("error_description") ? ": " + q.get("error_description") : ""));
+  } else if (q.has("code")) {
+    $("title").textContent = "Sign-in complete";
+    $("title").className = "ok";
+    $("msg").textContent = "Return to ServiceLane to finish.";
+
+    // Android normally hands this address to the app before the page even loads (App Links).
+    // If it didn't (link not verified yet), a tap on this intent: link asks Android to open
+    // the same address in the ServiceLane app specifically.
+    if (/Android/i.test(navigator.userAgent)) {
+      const u = new URL(href);
+      $("openApp").href = "intent://" + u.host + u.pathname + u.search +
+        "#Intent;scheme=" + u.protocol.replace(":", "") + ";package=uk.servicelane;" +
+        "S.browser_fallback_url=" + encodeURIComponent(location.origin + location.pathname + "?noapp=1") + ";end";
+      $("open").hidden = false;
+    }
+
+    $("result").hidden = false;
+    const box = $("url");
+    box.value = href;
+    box.addEventListener("focus", () => box.select());
+    $("copy").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(href); }
+      catch { box.select(); document.execCommand("copy"); }
+      $("copied").hidden = false;
+    });
+  } else if (q.has("noapp")) {
+    $("title").textContent = "ServiceLane isn't installed";
+    $("msg").textContent = "Install the ServiceLane app on this phone, then start the Volvo sign-in from the app.";
+  }
+</script>
+</body>
+</html>

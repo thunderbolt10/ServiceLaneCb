@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "uk.servicelane",
+      "sha256_cert_fingerprints": [
+        "SHA-256: AE:6B:D9:AC:9B:EA:10:25:93:70:A7:A5:ED:87:5E:43:6C:A5:63:53:E6:F4:27:F1:BD:64:B2:AC:BA:45:5C:D1"
+      ]
+    }
+  }
+]
